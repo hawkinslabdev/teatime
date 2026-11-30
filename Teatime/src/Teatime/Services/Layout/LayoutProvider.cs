@@ -74,18 +74,8 @@ public static partial class LayoutProvider
 
         var enableDarkMode = themeMode == ThemeMode.Auto;
 
-        var forcedThemeAttr = themeMode switch
-        {
-            ThemeMode.Dark => " data-theme=\"dark\"",
-            ThemeMode.Light => " data-theme=\"light\"",
-            _ => "",
-        };
-
-        var nonceAttr = nonce is { Length: > 0 } ? $" nonce=\"{nonce}\"" : "";
-        // Pre-<style> so no transition can fire; without a stored theme, data-theme stays unset so CSS follows live OS changes.
-        var themeInitScript = enableDarkMode
-            ? "<script" + nonceAttr + ">(function(){try{var t=localStorage.getItem('teatime-theme');if(t==='dark'||t==='light'){var r=document.documentElement;r.setAttribute('data-theme',t);r.style.colorScheme=t;}}catch(e){}})();</script>"
-            : "";
+        var forcedThemeAttr = GetThemeAttribute(themeMode);
+        var browserStateHead = GetBrowserStateHead(basePath, themeMode, nonce);
 
         var themeToggleHtml = enableDarkMode
             ? $@"<button type=""button"" class=""icon-btn theme-toggle"" id=""theme-toggle"" role=""switch"" aria-checked=""false"" aria-label=""{HtmlEncode(l.ThemeToggle)}"">
@@ -93,13 +83,6 @@ public static partial class LayoutProvider
                 <svg class=""icon-moon"" viewBox=""0 0 24 24"" fill=""none"" stroke=""currentColor"" stroke-width=""2"" stroke-linecap=""round"" stroke-linejoin=""round"" aria-hidden=""true""><path d=""M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z""/></svg>
             </button>"
             : "";
-
-        var colorSchemeMeta = themeMode switch
-        {
-            ThemeMode.Auto => "<meta name=\"color-scheme\" content=\"light dark\">",
-            ThemeMode.Dark => "<meta name=\"color-scheme\" content=\"dark\">",
-            _ => "<meta name=\"color-scheme\" content=\"light\">",
-        };
 
         var canonicalLink = canonicalUrl is { Length: > 0 }
             ? $"<link rel=\"canonical\" href=\"{HtmlEncode(canonicalUrl)}\">"
@@ -110,8 +93,7 @@ public static partial class LayoutProvider
 <html lang=""{HtmlEncode(lang)}"" class=""theme-{HtmlEncode(activeTheme.Name)}""{forcedThemeAttr}>
 <head>
     <meta charset=""UTF-8"">
-    {themeInitScript}
-    {colorSchemeMeta}
+    {browserStateHead}
     <meta name=""viewport"" content=""width=device-width, initial-scale=1.0"">
     <title>{HtmlEncode(title)}</title>
     {descriptionHtml}
@@ -187,7 +169,7 @@ public static partial class LayoutProvider
         </article>
     </main>
     {footerHtml}
-    {GetScriptsTag(enableLiveReload, enableDarkMode, buildVersion, basePath, staticSearch)}
+    {GetScriptsTag(enableLiveReload, buildVersion, basePath, staticSearch)}
     {(hasNewsletter || subscribeOverlayHtml.Length > 0 ? GetNewsletterAssets(basePath, nonce) : "")}
 </body>
 </html>");
@@ -197,7 +179,9 @@ public static partial class LayoutProvider
         Func<string?, string> htmlEncode,
         string basePath = "",
         string lang = "en",
-        ITeatimeTheme? theme = null)
+        ITeatimeTheme? theme = null,
+        ThemeMode themeMode = ThemeMode.Auto,
+        string? nonce = null)
     {
         var l = Localization.Current;
         var homeHref = basePath.Length == 0 ? "/" : $"{basePath}/";
@@ -205,28 +189,21 @@ public static partial class LayoutProvider
         // Build outside the interpolated block so JS/CSS braces don't need escaping.
         var darkVars = ThemeCssBuilder.BuildMinimalTokenCss(activeTheme);
         var lightVars = ThemeCssBuilder.BuildMinimalLightTokenCss(activeTheme);
-        const string themeInit = "<script>(function(){" +
-            "function apply(){try{var t=localStorage.getItem('teatime-theme');var r=document.documentElement;" +
-            "if(t==='dark'||t==='light'){r.setAttribute('data-theme',t);r.style.colorScheme=t;}" +
-            "else{r.removeAttribute('data-theme');r.style.colorScheme='';}" +
-            "}catch(e){}}" +
-            "apply();" +
-            "window.addEventListener('pageshow',function(e){if(e.persisted)apply();});" +
-            "})()</script>";
-        var darkCss = "@media (prefers-color-scheme: dark) {" +
-            ":root:not([data-theme=\"light\"]) {" + darkVars + "}" +
-            "}" +
-            ":root[data-theme=\"dark\"] {" + darkVars + "}";
+        var browserStateHead = GetBrowserStateHead(basePath, themeMode, nonce);
+        var forcedThemeAttr = GetThemeAttribute(themeMode);
+        var nonceAttr = nonce is { Length: > 0 } ? $" nonce=\"{nonce}\"" : "";
+        var darkCss = ThemeCssBuilder.BuildMinimalDarkModeCss(themeMode, darkVars);
         return $@"
 <!DOCTYPE html>
-<html lang=""{htmlEncode(lang)}"" class=""theme-{htmlEncode(activeTheme.Name)}"">
+<html lang=""{htmlEncode(lang)}"" class=""theme-{htmlEncode(activeTheme.Name)}""{forcedThemeAttr}>
 <head>
     <meta charset=""UTF-8"">
-    {themeInit}
+    {browserStateHead}
     <meta name=""viewport"" content=""width=device-width, initial-scale=1.0"">
     <title>{htmlEncode(l.NotFoundTitle)}</title>
-    <style>
+    <style{nonceAttr}>
         :root {{
+            background-color: var(--bg-color);
 {lightVars}            --font-sans: system-ui, -apple-system, BlinkMacSystemFont, ""Segoe UI"", Roboto, sans-serif;
         }}
         {darkCss}

@@ -4,65 +4,25 @@ public static partial class LayoutProvider
 {
     private static GeneratedAsset? _jsAsset;
 
-    private static string GetScriptsTag(bool enableLiveReload, bool enableDarkMode, long buildVersion, string basePath, bool staticSearch = false)
+    private static string GetScriptsTag(bool enableLiveReload, long buildVersion, string basePath, bool staticSearch = false)
     {
-        var asset = GetScriptsAsset(enableLiveReload, enableDarkMode, buildVersion, basePath, staticSearch);
+        var asset = GetScriptsAsset(enableLiveReload, buildVersion, basePath, staticSearch);
         return $"<script defer src=\"{basePath}/teatime.js?v={asset.Version}\"></script>";
     }
 
-    internal static GeneratedAsset GetScriptsAsset(bool enableLiveReload, bool enableDarkMode, long buildVersion, string basePath, bool staticSearch) =>
-        GetOrBuildAsset(ref _jsAsset, $"{enableLiveReload} {enableDarkMode} {buildVersion} {basePath} {staticSearch}",
-            () => BuildScriptsBody(enableLiveReload, enableDarkMode, buildVersion, basePath, staticSearch));
+    internal static GeneratedAsset GetScriptsAsset(bool enableLiveReload, long buildVersion, string basePath, bool staticSearch) =>
+        GetOrBuildAsset(ref _jsAsset, $"{enableLiveReload} {buildVersion} {basePath} {staticSearch}",
+            () => BuildScriptsBody(enableLiveReload, buildVersion, basePath, staticSearch));
 
-    private static string BuildScriptsBody(bool enableLiveReload, bool enableDarkMode, long buildVersion, string basePath, bool staticSearch)
+    private static string BuildScriptsBody(bool enableLiveReload, long buildVersion, string basePath, bool staticSearch)
     {
         var l = Rendering.Localization.Current;
-        // Non-toggle theme swaps (bfcache/other tab/OS flip) hit an already-painted page: suppress transitions or every element cross-fades.
-        var themeSyncScript = enableDarkMode
-            ? @"var themeRoot = document.documentElement;
-        var prefersDark = window.matchMedia('(prefers-color-scheme: dark)');
-        function syncThemeToggle() {
-            var toggle = document.getElementById('theme-toggle');
-            if (!toggle) return;
-            var current = themeRoot.getAttribute('data-theme');
-            toggle.setAttribute('aria-checked', String(current ? current === 'dark' : prefersDark.matches));
-        }
-        function applyStoredTheme() {
-            var t = null;
-            try { t = localStorage.getItem('teatime-theme'); } catch (_) {}
-            themeRoot.classList.add('no-theme-transition');
-            if (t === 'dark' || t === 'light') {
-                themeRoot.setAttribute('data-theme', t);
-                themeRoot.style.colorScheme = t;
-            } else {
-                themeRoot.removeAttribute('data-theme');
-                themeRoot.style.colorScheme = '';
-            }
-            requestAnimationFrame(function() {
-                requestAnimationFrame(function() {
-                    themeRoot.classList.remove('no-theme-transition');
-                });
-            });
-            syncThemeToggle();
-            document.dispatchEvent(new Event('teatime-theme-change'));
-        }
-        window.addEventListener('pageshow', function(e) {
-            if (e.persisted) applyStoredTheme();
-        });
-        window.addEventListener('storage', function(e) {
-            if (e.key === 'teatime-theme') applyStoredTheme();
-        });
-        prefersDark.addEventListener('change', syncThemeToggle);"
-            : "";
-
         return MinifyJs($@"
-        {themeSyncScript}
         document.addEventListener('DOMContentLoaded', function() {{
             function teatimeCopy(text) {{
                 return Promise.resolve().then(function() {{ return navigator.clipboard.writeText(text); }});
             }}
             var scrollIndicator = document.getElementById('scroll-indicator');
-            var themeToggle = document.getElementById('theme-toggle');
 
             if ({(enableLiveReload ? "true" : "false")}) {{
                 var currentBuildVersion = {buildVersion};
@@ -76,27 +36,6 @@ public static partial class LayoutProvider
                         }})
                         ['catch'](function() {{}});
                 }}, 5000);
-            }}
-
-            if (themeToggle) {{
-                syncThemeToggle();
-
-                themeToggle.addEventListener('click', function() {{
-                    var current = themeRoot.getAttribute('data-theme');
-                    var isDark = current ? current === 'dark' : prefersDark.matches;
-                    var next = isDark ? 'light' : 'dark';
-                    if ((next === 'dark') === prefersDark.matches) {{
-                        themeRoot.removeAttribute('data-theme');
-                        themeRoot.style.colorScheme = '';
-                        try {{ localStorage.removeItem('teatime-theme'); }} catch (e) {{}}
-                    }} else {{
-                        themeRoot.setAttribute('data-theme', next);
-                        themeRoot.style.colorScheme = next;
-                        try {{ localStorage.setItem('teatime-theme', next); }} catch (e) {{}}
-                    }}
-                    themeToggle.setAttribute('aria-checked', String(next === 'dark'));
-                    document.dispatchEvent(new Event('teatime-theme-change'));
-                }});
             }}
 
             var mobileNav = window.matchMedia('(max-width: 620px)');
@@ -420,12 +359,12 @@ public static partial class LayoutProvider
                 var shareLastFocused = null;
                 var shareMastodon = document.getElementById('share-mastodon');
                 if (shareMastodon) shareMastodon.addEventListener('click', function() {{
-                    var saved = window.localStorage.getItem('mastodon-instance') || 'fosstodon.org';
+                    var saved = window.teatimeState?.read('mastodon-instance') || 'fosstodon.org';
                     var host = window.prompt('Your Mastodon instance', saved);
                     if (!host) return;
                     host = host.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
                     if (!host) return;
-                    window.localStorage.setItem('mastodon-instance', host);
+                    window.teatimeState?.write('mastodon-instance', host);
                     var text = encodeURIComponent(document.title + ' ' + location.href);
                     window.open('https://' + host + '/share?text=' + text, '_blank', 'noopener');
                 }});
@@ -954,20 +893,20 @@ public static partial class LayoutProvider
                 }});
             }});
 
-            // Mermaid ignores CSS variables, so the theme's tokens are read once and passed in.
+            // Mermaid ignores CSS variables, so the active theme tokens are passed in when rendering.
             var mermaidBlocks = document.querySelectorAll('.mermaid');
             if (mermaidBlocks.length && window.mermaid) {{
-                var rootStyle = getComputedStyle(document.documentElement);
-                var mermaidPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
-                var mermaidRenderCount = 0;
-                function themeToken(name) {{ return rootStyle.getPropertyValue(name).trim(); }}
-                function initMermaid() {{
-                    var currentTheme = document.documentElement.getAttribute('data-theme');
+                var sources = Array.from(mermaidBlocks, function(block) {{ return block.textContent; }});
+                var renderId = 0;
+                var renders = Promise.resolve();
+                function renderMermaid() {{
+                    var rootStyle = getComputedStyle(document.documentElement);
+                    function themeToken(name) {{ return rootStyle.getPropertyValue(name).trim(); }}
                     window.mermaid.initialize({{
                         startOnLoad: false,
                         theme: 'base',
                         themeVariables: {{
-                            darkMode: currentTheme ? currentTheme === 'dark' : mermaidPrefersDark.matches,
+                            darkMode: window.teatimeState?.isDark() ?? (rootStyle.colorScheme === 'dark'),
                             fontFamily: themeToken('--font-sans'),
                             background: themeToken('--bg-color'),
                             primaryColor: themeToken('--accent-light'),
@@ -1000,26 +939,22 @@ public static partial class LayoutProvider
                             pieLegendTextColor: themeToken('--text-color')
                         }}
                     }});
-                }}
-                // Mermaid bakes colors into its SVG: re-render in place on every theme change instead of reloading.
-                function rerenderMermaid() {{
-                    initMermaid();
-                    mermaidBlocks.forEach(function(block) {{
-                        var id = 'teatime-mermaid-' + (mermaidRenderCount++);
-                        window.mermaid.render(id, block.getAttribute('data-teatime-source')).then(function(result) {{
+                    return Promise.all(Array.from(mermaidBlocks, function(block, index) {{
+                        var id = 'teatime-mermaid-' + renderId++;
+                        return window.mermaid.render(id, sources[index]).then(function(result) {{
                             block.innerHTML = result.svg;
+                            block.setAttribute('data-processed', 'true');
                             if (result.bindFunctions) result.bindFunctions(block);
                         }})['catch'](function() {{
-                            var stray = document.getElementById('d' + id);
-                            if (stray) stray.remove();
+                            document.getElementById('d' + id)?.remove();
                         }});
-                    }});
+                    }}));
                 }}
-                mermaidBlocks.forEach(function(block) {{ block.setAttribute('data-teatime-source', block.textContent); }});
-                initMermaid();
-                window.mermaid.run();
-                document.addEventListener('teatime-theme-change', rerenderMermaid);
-                mermaidPrefersDark.addEventListener('change', rerenderMermaid);
+                function queueMermaidRender() {{
+                    renders = renders.then(renderMermaid);
+                }}
+                queueMermaidRender();
+                document.addEventListener('teatime-theme-change', queueMermaidRender);
             }}
 
             // Self-hosted Leaflet maps. Tiles from OpenStreetMap; popups built via textContent (no HTML injection).
@@ -1160,7 +1095,7 @@ public static partial class LayoutProvider
             var promoClose = document.getElementById('promo-bar-close');
             if (promoBar && promoClose) {{
                 promoClose.addEventListener('click', function() {{
-                    try {{ localStorage.setItem('teatime-promo-dismissed', promoBar.getAttribute('data-promo-id') || '1'); }} catch (_) {{}}
+                    window.teatimeState?.write('promo-dismissed', promoBar.getAttribute('data-promo-id') || '1');
                     var removed = false;
                     var removeBar = function() {{ if (!removed) {{ removed = true; promoBar.remove(); }} }};
                     promoBar.addEventListener('transitionend', function(e) {{

@@ -29,6 +29,7 @@ public static partial class LayoutProvider
             overflow-x: clip;
         }}
         html {{
+            background-color: var(--bg-color);
             scrollbar-gutter: stable;
         }}
         body {{

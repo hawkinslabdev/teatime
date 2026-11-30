@@ -30,13 +30,11 @@ public static class CommentEmbedRenderer
             "no_footer:true",
             "components:['embed']");
 
-        // "light" leaves data-theme unset, and remark42 re-applies its cached theme after boot, so both are handled.
+        // Remark42 re-applies its cached theme after boot.
         var follow = remark.Theme == "auto"
             ? """
               function eff() {
-                  var attr = document.documentElement.getAttribute('data-theme');
-                  if (attr === 'dark' || attr === 'light') { return attr; }
-                  return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                  return window.teatimeState?.isDark() ? 'dark' : 'light';
               }
               function apply() {
                   if (window.REMARK42 && window.REMARK42.changeTheme) { window.REMARK42.changeTheme(eff()); }
@@ -53,8 +51,7 @@ public static class CommentEmbedRenderer
                   })();
               }
               remark_config.theme = eff();
-              new MutationObserver(apply).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-              if (window.matchMedia) { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', apply); }
+              document.addEventListener('teatime-theme-change', apply);
               """
             : string.Empty;
         var afterBoot = remark.Theme == "auto" ? "sync();" : string.Empty;

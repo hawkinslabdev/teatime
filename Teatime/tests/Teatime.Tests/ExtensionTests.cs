@@ -687,9 +687,9 @@ public sealed class CommentEmbedRendererTests
         var auto = CommentEmbedRenderer.Build(Remark, null, "https://example.com/p/", "en");
         var fixedTheme = CommentEmbedRenderer.Build(Remark with { Theme = "dark" }, null, "https://example.com/p/", "en");
 
-        Assert.Contains("MutationObserver", auto);
+        Assert.Contains("teatime-theme-change", auto);
         Assert.Contains("theme:'light'", auto);
-        Assert.DoesNotContain("MutationObserver", fixedTheme);
+        Assert.DoesNotContain("teatime-theme-change", fixedTheme);
         Assert.Contains("theme:'dark'", fixedTheme);
     }
 
