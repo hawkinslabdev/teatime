@@ -1,4 +1,4 @@
-# 🍵 Teatime
+# <img src="Teatime/src/Teatime/wwwroot/teatime.svg" width="28" height="28" alt=""> Teatime
 
 [![License](https://img.shields.io/badge/license-EUPL%201.2-blue)](LICENSE)
 [![Last commit](https://img.shields.io/github/last-commit/hawkinslabdev/teatime)](https://github.com/hawkinslabdev/teatime/commits/main)

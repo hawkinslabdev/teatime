@@ -440,15 +440,12 @@ public static partial class LayoutProvider
                 if (window.ResizeObserver) new ResizeObserver(syncTopbarHeight).observe(topbarEl);
             }}
 
-            function updateScrollProgress() {{
-                if (!scrollIndicator) return;
-                var winScroll = document.documentElement.scrollTop || document.body.scrollTop;
-                var height = document.documentElement.scrollHeight - document.documentElement.clientHeight;
-                var scrolled = height > 0 ? (winScroll / height) * 100 : 0;
-                scrollIndicator.style.transform = 'scaleX(' + (scrolled / 100) + ')';
+            if (scrollIndicator && !CSS.supports('animation-timeline', 'scroll()')) {{
+                window.addEventListener('scroll', function() {{
+                    var height = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+                    scrollIndicator.style.transform = 'scaleX(' + (height > 0 ? window.scrollY / height : 0) + ')';
+                }}, {{ passive: true }});
             }}
-
-            window.addEventListener('scroll', updateScrollProgress);
 
             var searchTrigger = document.getElementById('search-trigger');
             var searchModal = document.getElementById('search-modal');

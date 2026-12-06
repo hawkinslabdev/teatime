@@ -44,7 +44,15 @@ public static partial class LayoutProvider
             position: fixed; top: 0; left: 0; height: 3px; width: 100%;
             background-color: var(--accent); z-index: 1101;
             transform: scaleX(0); transform-origin: left;
-            transition: transform 0.15s ease;
+        }}
+        @supports (animation-timeline: scroll()) {{
+            @keyframes teatime-scroll-progress {{
+                to {{ transform: scaleX(1); }}
+            }}
+            #scroll-indicator {{
+                animation: teatime-scroll-progress auto linear both;
+                animation-timeline: scroll(root block);
+            }}
         }}
         :focus-visible {{
             outline: 2px solid var(--accent);
@@ -172,7 +180,7 @@ public static partial class LayoutProvider
             color: var(--accent);
         }}
         .brand img {{
-            height: 22px; width: auto; vertical-align: middle; margin-right: 0.75rem;
+            height: 22px; width: auto; vertical-align: middle;
         }}
         .theme-toggle .icon-moon {{
             display: none;
@@ -1098,6 +1106,9 @@ public static partial class LayoutProvider
                 animation-iteration-count: 1 !important;
                 transition-duration: 0.01ms !important;
                 scroll-behavior: auto !important;
+            }}
+            #scroll-indicator {{
+                animation-duration: auto !important;
             }}
         }}
 

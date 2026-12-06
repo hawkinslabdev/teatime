@@ -371,8 +371,7 @@ public static partial class LayoutProvider
     private static string BuildBrandMark(string? brandImage, string basePath)
     {
         // Undeclared keeps the default mark; declared-but-blank means "show no mark at all".
-        if (brandImage is null)
-            return "<span class=\"brand-mark\" aria-hidden=\"true\">\U0001F375</span>";
+        brandImage ??= "/teatime.svg";
         if (string.IsNullOrWhiteSpace(brandImage))
             return string.Empty;
 
