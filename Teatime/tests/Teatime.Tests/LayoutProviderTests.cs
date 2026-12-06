@@ -299,7 +299,7 @@ public sealed class LayoutProviderTests
 
         Assert.DoesNotContain("brand-mark", brandHtml);
         Assert.DoesNotContain("<img", brandHtml);
-        Assert.Contains(">Teatime</a>", html);
+        Assert.Contains("<span class=\"brand-text\">Teatime</span></a>", html);
     }
 
     [Fact]

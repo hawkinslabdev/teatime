@@ -128,7 +128,7 @@ public static partial class LayoutProvider
             {themeToggleHtml}
             {subscribeTriggerHtml}
         </div>
-        <a class=""brand"" href=""{homeHref}"">{brandMarkHtml}{brandText ?? "Teatime"}</a>
+        <a class=""brand"" href=""{homeHref}"">{brandMarkHtml}<span class=""brand-text"">{brandText ?? "Teatime"}</span></a>
         {siteNavHtml}
     </header>
     <dialog class=""search-modal"" id=""search-modal"" aria-labelledby=""search-modal-label"" closedby=""any"">

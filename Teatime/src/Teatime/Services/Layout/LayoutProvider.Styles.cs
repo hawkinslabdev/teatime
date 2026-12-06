@@ -1139,8 +1139,11 @@ public static partial class LayoutProvider
             letter-spacing: -0.015em; color: var(--text-color); text-decoration: none;
             display: inline-flex; align-items: center; gap: 0.5rem;
         }}
+        .brand-text {{
+            text-box: trim-both cap alphabetic;
+        }}
         .brand img {{
-            height: 1.4rem;
+            height: 1em;
             width: auto;
         }}
         .site-nav-wrap {{
