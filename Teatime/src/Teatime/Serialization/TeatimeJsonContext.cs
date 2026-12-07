@@ -16,7 +16,7 @@ namespace Teatime.Serialization;
 [JsonSerializable(typeof(SearchIndexExport))]
 [JsonSerializable(typeof(BookmarkCache))]
 [JsonSerializable(typeof(BeaconTokenRequest[]))]
-[JsonSerializable(typeof(BeaconTokenResponse[]))]
+[JsonSerializable(typeof(BeaconTokensResponse))]
 [JsonSerializable(typeof(BeaconErrorResponse))]
 [JsonSerializable(typeof(ListmonkSubscriptionRequest))]
 [JsonSerializable(typeof(ListmonkSubscriptionResponse))]

@@ -121,13 +121,24 @@ public sealed class NewsletterService(HttpClient http, IExtensionSource extensio
             return Blame(provider, response.StatusCode, problem?.Detail ?? problem?.Title);
         }
 
+        if (provider is BeaconProvider && response.StatusCode is HttpStatusCode.BadRequest)
+        {
+            var error = (await ReadJsonAsync(response, TeatimeJsonContext.Default.BeaconErrorResponse, cancellationToken))?.Errors?.FirstOrDefault();
+            if (error?.Code is "invalid_email")
+            {
+                logger.LogWarning("The {Provider} newsletter service rejected an address: {Reason}", provider.Name, error.Message);
+                return new SubscribeResult(SubscribeOutcome.InvalidEmail);
+            }
+
+            logger.LogError(
+                "The {Provider} newsletter service rejected the request with {Code}, which points at the extension config: {Reason}",
+                provider.Name, error?.Code ?? "no error code", error?.Message ?? "no error message");
+            return new SubscribeResult(SubscribeOutcome.Unavailable);
+        }
+
         if (response.StatusCode is HttpStatusCode.BadRequest)
         {
-            var reason = provider switch
-            {
-                ListmonkProvider => (await ReadJsonAsync(response, TeatimeJsonContext.Default.ListmonkError, cancellationToken))?.Message,
-                _ => (await ReadJsonAsync(response, TeatimeJsonContext.Default.BeaconErrorResponse, cancellationToken))?.Error,
-            };
+            var reason = (await ReadJsonAsync(response, TeatimeJsonContext.Default.ListmonkError, cancellationToken))?.Message;
             return Blame(provider, response.StatusCode, reason);
         }
 
@@ -151,8 +162,8 @@ public sealed class NewsletterService(HttpClient http, IExtensionSource extensio
     private async Task<SubscribeResult> ReadBeaconOutcomeAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         // The preference token in this reply is deliberately discarded rather than shown to the reader.
-        var results = await ReadJsonAsync(response, TeatimeJsonContext.Default.BeaconTokenResponseArray, cancellationToken);
-        return new SubscribeResult(results is { Length: > 0 } && results[0].DoubleOptIn
+        var body = await ReadJsonAsync(response, TeatimeJsonContext.Default.BeaconTokensResponse, cancellationToken);
+        return new SubscribeResult(body?.Tokens is [{ DoubleOptIn: true }, ..]
             ? SubscribeOutcome.ConfirmationSent
             : SubscribeOutcome.Subscribed);
     }

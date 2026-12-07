@@ -113,7 +113,7 @@ public sealed class NewsletterServiceTests
     [Fact]
     public async Task Beacon_SendsBucketPermissionAndKeyHeader()
     {
-        var (service, handler) = Build(Beacon, body: """[{"token":"t","doubleOptIn":false}]""");
+        var (service, handler) = Build(Beacon, body: """{"success":true,"tokens":[{"token":"t","doubleOptIn":false}]}""");
 
         var result = await Subscribe(service, name: "Ada");
 
@@ -130,7 +130,7 @@ public sealed class NewsletterServiceTests
     [Fact]
     public async Task Beacon_DoubleOptIn_AsksTheReaderToConfirm()
     {
-        var (service, _) = Build(Beacon, body: """[{"token":"t","doubleOptIn":true}]""");
+        var (service, _) = Build(Beacon, body: """{"success":true,"tokens":[{"token":"t","doubleOptIn":true}]}""");
 
         Assert.Equal(SubscribeOutcome.ConfirmationSent, (await Subscribe(service)).Outcome);
     }
@@ -138,7 +138,7 @@ public sealed class NewsletterServiceTests
     [Fact]
     public async Task Beacon_EmptyReply_StillCountsAsSubscribed()
     {
-        var (service, _) = Build(Beacon, body: "[]");
+        var (service, _) = Build(Beacon, body: """{"success":true,"tokens":[]}""");
 
         Assert.Equal(SubscribeOutcome.Subscribed, (await Subscribe(service)).Outcome);
     }
@@ -146,7 +146,7 @@ public sealed class NewsletterServiceTests
     [Fact]
     public async Task ProviderComplainsAboutTheAddress_TheReaderIsTold()
     {
-        var (service, _) = Build(Beacon, HttpStatusCode.BadRequest, """{"error":"email is not valid"}""");
+        var (service, _) = Build(Beacon, HttpStatusCode.BadRequest, """{"success":false,"errors":[{"code":"invalid_email","message":"Email is not valid","index":0}]}""");
 
         Assert.Equal(SubscribeOutcome.InvalidEmail, (await Subscribe(service)).Outcome);
     }
@@ -154,7 +154,7 @@ public sealed class NewsletterServiceTests
     [Fact]
     public async Task ProviderComplainsAboutOurSettings_TheReaderIsNotBlamed()
     {
-        var (service, _) = Build(Beacon, HttpStatusCode.BadRequest, """{"error":"bucket does not exist"}""");
+        var (service, _) = Build(Beacon, HttpStatusCode.BadRequest, """{"success":false,"errors":[{"code":"invalid_bucket","message":"Email bucket does not exist","index":0}]}""");
 
         Assert.Equal(SubscribeOutcome.Unavailable, (await Subscribe(service)).Outcome);
     }
@@ -260,7 +260,7 @@ public sealed class NewsletterServiceTests
     [Fact]
     public async Task LongNameIsTrimmedToTheProvidersLimit()
     {
-        var (service, handler) = Build(Beacon, body: "[]");
+        var (service, handler) = Build(Beacon, body: """{"success":true,"tokens":[]}""");
 
         await Subscribe(service, name: new string('a', 500));
 

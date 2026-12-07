@@ -8,7 +8,7 @@ public static partial class ExtensionLoader
     private const string DefaultBeaconKeyHeader = "X-Api-Key";
 
     // Mirrors the language codes Beacon accepts on /api/tokens/generate.
-    private static readonly string[] BeaconLanguages = ["en", "de", "fr", "nl", "pl", "es"];
+    private static readonly string[] BeaconLanguages = ["en", "de", "fr", "nl", "pl", "es", "it", "pt", "ja"];
 
     private static BeaconProvider? BuildBeacon(BeaconOptions? options, Rejections rejects)
     {

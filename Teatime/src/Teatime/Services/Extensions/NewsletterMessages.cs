@@ -19,7 +19,13 @@ public sealed record BeaconTokenResponse(
     [property: JsonPropertyName("token")] string? Token,
     [property: JsonPropertyName("doubleOptIn")] bool DoubleOptIn);
 
-public sealed record BeaconErrorResponse([property: JsonPropertyName("error")] string? Error);
+public sealed record BeaconTokensResponse([property: JsonPropertyName("tokens")] IReadOnlyList<BeaconTokenResponse>? Tokens);
+
+public sealed record BeaconErrorResponse([property: JsonPropertyName("errors")] IReadOnlyList<BeaconError>? Errors);
+
+public sealed record BeaconError(
+    [property: JsonPropertyName("code")] string? Code,
+    [property: JsonPropertyName("message")] string? Message);
 
 public sealed record ListmonkSubscriptionRequest(
     [property: JsonPropertyName("email")] string Email,
