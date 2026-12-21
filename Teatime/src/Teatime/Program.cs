@@ -1,9 +1,6 @@
 using Microsoft.AspNetCore.Builder.Extensions;
 using System.IO.Compression;
-using Microsoft.AspNetCore.HttpOverrides;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.ResponseCompression;
-using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.FileProviders;
 using Serilog;
 using System.Threading.RateLimiting;
@@ -31,8 +28,9 @@ try
 
     builder.Host.UseSerilog();
 
+    builder.Configuration.AddEnvironmentAliases(Environment.GetEnvironmentVariable);
+
     var docsOptions = builder.Configuration.GetSection("Docs").Get<DocsOptions>() ?? new DocsOptions();
-    docsOptions = docsOptions with { RootPath = Environment.GetEnvironmentVariable("DOCS_ROOT_PATH") ?? docsOptions.RootPath };
     if (exportDir != null)
         // Disable polling and use prebuilt static search index for static exports
         docsOptions = docsOptions with { EnableHotReload = false, IsStaticExport = true };
@@ -55,15 +53,7 @@ try
     var webRootPath = builder.Environment.WebRootPath
         ?? Path.Combine(builder.Environment.ContentRootPath, "wwwroot");
 
-    var gitSyncOptions = new GitSyncOptions
-    {
-        Enabled = Environment.GetEnvironmentVariable("GIT_ENABLED") is "true" or "1",
-        Url = Environment.GetEnvironmentVariable("GIT_URL"),
-        Username = Environment.GetEnvironmentVariable("GIT_USERNAME"),
-        Password = Environment.GetEnvironmentVariable("GIT_PASSWORD"),
-        Root = Environment.GetEnvironmentVariable("GIT_ROOT"),
-        Cron = Environment.GetEnvironmentVariable("GIT_CRON") ?? "*/5 * * * *",
-    };
+    var gitSyncOptions = builder.Configuration.GetSection("Git").Get<GitSyncOptions>() ?? new GitSyncOptions();
     var gitRoot = string.IsNullOrWhiteSpace(gitSyncOptions.Root)
         ? docsRootAbsolute
         : Path.GetFullPath(gitSyncOptions.Root).Replace(Path.DirectorySeparatorChar, '/');
@@ -274,9 +264,7 @@ try
 
     var urls = app.Urls.Count > 0
         ? app.Urls.ToArray()
-        : (Environment.GetEnvironmentVariable("ASPNETCORE_URLS")
-            ?? builder.Configuration["urls"]
-            ?? "http://localhost:5000").Split(';');
+        : (builder.Configuration["urls"] ?? "http://localhost:5000").Split(';');
 
     if (!PortAvailabilityChecker.TryEnsureUrlsAvailable(urls, out var conflictingPort))
     {

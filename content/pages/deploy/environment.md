@@ -7,7 +7,7 @@ page-next: /examples/
 
 Teatime runs fine with none of these set. They earn their keep at deployment time: the port, whether drafts show, and any key that should stay out of version control.
 
-Environment variables win over `appsettings.json`. Nested keys use a double underscore, so `Docs:PageSize` becomes `Docs__PageSize`.
+Environment variables win over `appsettings.json`. Each setting has a plain name such as `DOCS_PAGE_SIZE`. The .NET form with a double underscore, `Docs__PageSize`, works too and wins when both are set.
 
 ## Hosting
 
@@ -15,9 +15,11 @@ Environment variables win over `appsettings.json`. Nested keys use a double unde
 | --- | --- | --- |
 | `ASPNETCORE_URLS` | `http://localhost:5000` | Address and port. The Docker image sets `http://+:8080`. |
 | `ASPNETCORE_ENVIRONMENT` | `Production` | `Development` shows drafts and logs more. |
-
-| `Proxy__Trusted__0` | none | A proxy IP or CIDR network allowed to set `X-Forwarded-For`. |
-| `Proxy__TrustAny` | `false` | Honours the forwarded header from any caller. |
+| `ALLOWED_HOSTS` | `*` | Host names the server answers to, separated by `;`. |
+| `PROXY_TRUSTED` | none | Comma-separated proxy IPs or CIDR networks allowed to set `X-Forwarded-For`. |
+| `PROXY_TRUST_ANY` | `false` | Honours the forwarded header from any caller. |
+| `ALTCHA_ENABLED` | `false` | Turns on the ALTCHA proof-of-work gate. |
+| `ALTCHA_SESSION_HOURS` | `24` | Hours a solved gate stays valid. |
 
 Worth double checking on a live server: drafts are visible in `Development` and hidden everywhere else.
 
@@ -28,27 +30,27 @@ Rate limits are counted per reader IP, and behind nginx, Caddy, or a container i
 Listing your proxy fixes it. Loopback is trusted already, so a proxy on the same host needs nothing:
 
 ```bash
-Proxy__Trusted__0=10.0.0.0/8
-Proxy__Trusted__1=172.18.0.5
+PROXY_TRUSTED=10.0.0.0/8,172.18.0.5
 ```
 
-`Proxy__TrustAny=true` skips the list entirely, which is convenient when your ingress has no fixed address. It does mean any caller who can reach the port may claim any IP, so it suits a container that only its proxy can talk to, and little else. Teatime notes the choice in the startup log.
+`PROXY_TRUST_ANY=true` skips the list entirely, which is convenient when your ingress has no fixed address. It does mean any caller who can reach the port may claim any IP, so it suits a container that only its proxy can talk to, and little else. Teatime notes the choice in the startup log.
 
 ## Content
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `Docs__RootPath` | `content` | Path to your content folder. |
-| `Docs__PageSize` | `10` | Posts per page on the home feed. |
-| `Docs__EnableHotReload` | `true` | Rebuilds when a file changes. |
-| `Docs__DefaultPage` | `index` | Filename used as a folder's own page. |
-| `Docs__BasePath` | none | Subdirectory prefix, such as `/blog`. |
-| `Docs__ContentSecurityPolicy` | built in | Replaces the default policy. |
-| `Docs__Themes__Name` | none | Built-in theme name, overriding `config.json`. |
+| `DOCS_ROOT_PATH` | `content` | Path to your content folder. |
+| `DOCS_PAGE_SIZE` | `10` | Posts per page on the home feed. |
+| `DOCS_ENABLE_HOT_RELOAD` | `true` | Rebuilds when a file changes. |
+| `DOCS_DEFAULT_PAGE` | `index` | Filename used as a folder's own page. |
+| `DOCS_BASE_PATH` | none | Subdirectory prefix, such as `/blog`. |
+| `PUBLIC_BASE_URL` | none | Public origin for canonical URLs, feeds and `robots.txt`, such as `https://example.com`. |
+| `DOCS_CONTENT_SECURITY_POLICY` | built in | Replaces the default policy. |
+| `DOCS_THEME` | none | Built-in theme name, overriding `config.json`. |
 
-`Docs__BasePath` prefixes every internal link. Pass the same value to a static export with `--base-path` so the two agree.
+`DOCS_BASE_PATH` prefixes every internal link. Pass the same value to a static export with `--base-path` so the two agree.
 
-`Docs__Themes__Name` suits a deployment that wants a different look than the one in version control. It outranks `theme` in `config.json`, and `--theme <name>` on the command line outranks both.
+`DOCS_THEME` suits a deployment that wants a different look than the one in version control. It outranks `theme` in `config.json`, and `--theme <name>` on the command line outranks both.
 
 ## Health checks
 
@@ -93,7 +95,7 @@ services:
     image: teatime
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
-      - Docs__PageSize=12
+      - DOCS_PAGE_SIZE=12
       - BEACON_API_KEY=${BEACON_API_KEY}
     volumes:
       - ./content:/app/content
@@ -102,5 +104,5 @@ services:
 Leaving the secret's value out, as above, lets Docker read it from your shell or a `.env` file, so it never lands in the file you commit.
 
 ::: Warning
- If a setting seems ignored, check for a single underscore where a double belongs. `Docs_PageSize` is nothing at all, `Docs__PageSize` is the setting you meant.
+ If a setting seems ignored, check the spelling. `DOCS_PAGESIZE` is nothing at all, `DOCS_PAGE_SIZE` is the setting you meant. In the .NET form, a single underscore does nothing: `Docs_PageSize` is ignored, `Docs__PageSize` works.
 :::

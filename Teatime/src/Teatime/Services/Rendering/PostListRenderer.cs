@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 using Teatime.Models;
-using Teatime.Services;
 using Teatime.Services.Layout;
 
 namespace Teatime.Services.Rendering;

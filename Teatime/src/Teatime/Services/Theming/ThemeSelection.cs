@@ -1,5 +1,4 @@
 using Teatime.Models;
-using Teatime.Services;
 
 namespace Teatime.Services.Theming;
 

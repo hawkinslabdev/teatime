@@ -1,6 +1,5 @@
 using System.Text;
 using Teatime.Models;
-using Teatime.Services.Extensions;
 using Teatime.Services.MarkdownExtensions;
 using Teatime.Services.Rendering;
 using Teatime.Services.Theming;

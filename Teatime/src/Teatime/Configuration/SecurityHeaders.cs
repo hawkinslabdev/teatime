@@ -1,5 +1,3 @@
-using Microsoft.AspNetCore.Builder;
-
 namespace Teatime.Configuration;
 
 public static class SecurityHeaders
