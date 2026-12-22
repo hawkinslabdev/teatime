@@ -19,7 +19,9 @@ public static class AltchaGate
     public static IServiceCollection AddAltchaGate(this IServiceCollection services, AltchaOptions options)
     {
         services.AddSingleton(options);
-        services.AddDataProtection();
+        var dataProtection = services.AddDataProtection();
+        if (!string.IsNullOrWhiteSpace(options.KeysPath))
+            dataProtection.PersistKeysToFileSystem(new DirectoryInfo(options.KeysPath));
         services.TryAddSingleton<AltchaService>();
         return services;
     }
@@ -103,6 +105,7 @@ public static class AltchaGate
 
         var nonce = Convert.ToBase64String(RandomNumberGenerator.GetBytes(16));
         context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+        context.Response.Headers.RetryAfter = "3600";
         context.Response.ContentType = "text/html; charset=utf-8";
         context.Response.Headers.CacheControl = "no-store";
         // Drops 'unsafe-inline' on this gate: an XSS elsewhere can't script its way past the challenge without the nonce.

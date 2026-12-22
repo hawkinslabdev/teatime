@@ -11,13 +11,13 @@ public static class HeadTagHtmlRenderer
         "meta", "link", "base"
     };
 
-    public static string BuildHeadTagsHtml(List<HeadTag>? tags)
+    public static string BuildHeadTagsHtml(List<HeadTag>? tags, string? nonce = null)
     {
         if (tags is null or { Count: 0 }) return string.Empty;
 
         // Lets pre-allocate capacity to avoid array resizing
         var sb = new StringBuilder(512);
-        
+
         using var writer = new StringWriter(sb);
 
         foreach (var tag in tags)
@@ -26,6 +26,9 @@ public static class HeadTagHtmlRenderer
 
             sb.Append('<').Append(tag.Tag);
 
+            if (nonce is { Length: > 0 } && IsRawElement(tag.Tag) && tag.Attrs?.ContainsKey("nonce") != true)
+                sb.Append(" nonce=\"").Append(HtmlEncoder.Default.Encode(nonce)).Append('"');
+
             if (tag.Attrs is { Count: > 0 } attrs)
             {
                 foreach (var (key, value) in attrs)
@@ -33,7 +36,7 @@ public static class HeadTagHtmlRenderer
                     sb.Append(' ').Append(key).Append("=\"");
 
                     HtmlEncoder.Default.Encode(writer, value);
-                    
+
                     sb.Append('"');
                 }
             }
@@ -65,7 +68,7 @@ public static class HeadTagHtmlRenderer
 
     private static bool IsRawElement(string tag)
     {
-        return tag.Equals("script", StringComparison.OrdinalIgnoreCase) || 
+        return tag.Equals("script", StringComparison.OrdinalIgnoreCase) ||
                tag.Equals("style", StringComparison.OrdinalIgnoreCase);
     }
 }

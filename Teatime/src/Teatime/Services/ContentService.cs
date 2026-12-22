@@ -18,6 +18,7 @@ public sealed partial class ContentService : IHostedService, IExtensionSource, I
     private readonly BookmarkService? _bookmarks;
     private readonly ILogger<ContentService> _logger;
     private readonly string _basePathSegment;
+    private readonly bool _includeDrafts;
     private FileSystemWatcher? _watcher;
     private FileSystemWatcher? _configWatcher;
     private FileSystemWatcher? _assetsWatcher;
@@ -51,8 +52,10 @@ public sealed partial class ContentService : IHostedService, IExtensionSource, I
         DocsOptions options,
         MarkdownService markdown,
         ILogger<ContentService> logger,
-        BookmarkService? bookmarks = null)
+        BookmarkService? bookmarks = null,
+        IHostEnvironment? environment = null)
     {
+        _includeDrafts = environment?.IsDevelopment() ?? false;
         _options = options;
         _markdown = markdown;
         _bookmarks = bookmarks;
@@ -298,6 +301,10 @@ public sealed partial class ContentService : IHostedService, IExtensionSource, I
 
             var normalizedRelativePath = relativePath.Replace('\\', '/');
             var parsed = _markdown.Parse(content, defaultTitle, filePath: normalizedRelativePath);
+
+            // Dropped here so no surface (raw, API, search, export) can serve a draft that the listings hide.
+            if (parsed.Draft && !_includeDrafts)
+                continue;
 
             var html = WrapTables(parsed.Html);
             html = _bookmarks?.Render(html) ?? html;

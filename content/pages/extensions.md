@@ -368,5 +368,5 @@ Every `<script>` and `<style>` tag in it gets the page's nonce, so inline code r
 Single quotes inside the HTML save escaping every double quote in the JSON.
 
 ::: Warning
-This HTML goes out unfiltered. Treat `extensions.json` like code: only paste snippets from services you trust.
+This HTML goes out unfiltered, so anyone who can change `extensions.json` can run script for every reader. Treat it like code: only paste snippets from services you trust, and review pull requests that touch it. The same goes for `head` in `config.json`.
 :::

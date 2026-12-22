@@ -49,7 +49,7 @@ These shape how a post appears in your listings, feed, and archive.
 | `cover`   | A feature image. It accepts the same width attributes as inline images, so `cover: /assets/hero.webp {.full}` gives you a full width hero. Two height attributes tune how tall it sits: `{.short}` crops it to a slim band, `{.tall}` gives it more room, and they combine with a width as in `{.wide .short}`. A hex code like `cover: #3a5f4a` paints a flat colour block instead, no image needed |
 | `author`  | An id pointing at a file in `content/authors/`. When no match is found, the value is shown as written, and otherwise it falls back to the site author |
 | `slug`    | A friendlier URL, replacing the file name in the address              |
-| `draft`   | Set to `true` to hold a post out of listings, feeds, and the sitemap. Drafts stay visible while you run locally |
+| `draft`   | Set to `true` to keep a post or page off the published site entirely. Drafts stay visible while you run locally |
 | `sitemap` | Set to `false` to drop the post from `sitemap.xml` only. Unlike `draft`, it stays in listings, feeds, and search |
 | `noindex` | Set to `true` to keep the post live but ask search engines not to index it. Adds a `noindex` meta tag and header, and implies `sitemap: false`. To noindex a whole surface at once, set `noIndex: { posts: true }` in `content/config.json` instead of touching each post — `pages`, `tags`, `archive`, and `authors` work the same way |
 

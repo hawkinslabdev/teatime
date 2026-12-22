@@ -48,7 +48,8 @@ public sealed partial class BookmarkService : IDisposable
         _basePathSegment = docsOptions.BasePath?.TrimEnd('/') ?? "";
         var webRoot = env.WebRootPath ?? Path.Combine(env.ContentRootPath, "wwwroot");
         _bookmarksDir = Path.Combine(webRoot, "bookmarks");
-        _indexPath = Path.Combine(_bookmarksDir, "index.json");
+        // Dot-prefixed: the static file provider never serves it, and the export skips it.
+        _indexPath = Path.Combine(_bookmarksDir, ".index.json");
 
         LoadCache();
         if (!docsOptions.IsStaticExport)
@@ -370,6 +371,11 @@ public sealed partial class BookmarkService : IDisposable
     {
         try
         {
+            // Older versions kept the cache under a publicly served name.
+            var servedIndex = Path.Combine(_bookmarksDir, "index.json");
+            if (File.Exists(servedIndex))
+                File.Move(servedIndex, _indexPath, overwrite: true);
+
             if (!File.Exists(_indexPath))
                 return;
             var json = File.ReadAllText(_indexPath);

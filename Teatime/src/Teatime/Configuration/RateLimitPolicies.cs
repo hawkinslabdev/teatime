@@ -7,4 +7,7 @@ internal static class RateLimitPolicies
 
     // Newsletter sign-up can trigger a confirmation email, so it is held to a much tighter budget
     public const string Subscribe = "subscribe-limit";
+
+    // Its own bucket: a solve costs two requests, and must not eat into the search or API budget
+    public const string Altcha = "altcha-limit";
 }

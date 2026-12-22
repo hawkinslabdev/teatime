@@ -62,7 +62,7 @@ try
     // clone lands (the clone is async and may still be running when this runs)
     var usingGitTheme = !string.IsNullOrWhiteSpace(gitSyncOptions.Root);
     var themeDir = usingGitTheme ? Path.Combine(gitRoot, "theme") : Path.Combine(webRootPath, "theme");
-    try { Directory.CreateDirectory(themeDir); } catch (IOException) { }
+    try { Directory.CreateDirectory(themeDir); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
 
     // appsettings.json's Docs:Themes wins if present; theme.json is the file-only alternative.
     var themeOptions = builder.Configuration.GetSection("Docs:Themes").Get<ThemeOptions>()
@@ -170,6 +170,15 @@ try
                     Window = TimeSpan.FromMinutes(10),
                     QueueLimit = 0
                 }));
+        options.AddPolicy(RateLimitPolicies.Altcha, httpContext =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 60,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0
+                }));
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     });
 
@@ -189,7 +198,8 @@ try
     if (basePath.Length > 0)
         app.UseMiddleware<UsePathBaseMiddleware>(new PathString(basePath));
 
-    app.UseSecurityHeaders(customCsp);
+    app.UseSecurityHeaders(customCsp, app.Services.GetRequiredService<PageRequestSettings>()
+        .PublicBaseUrl?.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ?? false);
     app.UseResponseCompression();
 
     var defaultWebRoot = Path.Combine(AppContext.BaseDirectory, "wwwroot-default");
@@ -200,17 +210,18 @@ try
             FileProvider = new CompositeFileProvider(
                 new PhysicalFileProvider(webRootPath),
                 new PhysicalFileProvider(defaultWebRoot)
-            )
+            ),
+            OnPrepareResponse = SandboxSvg
         });
     }
     else
     {
-        app.UseStaticFiles();
+        app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = SandboxSvg });
     }
 
     // when theme/ lives in the git-synced repo rather than wwwroot, wwwroot's static file provider can't see it
     if (usingGitTheme)
-        app.UseStaticFiles(new StaticFileOptions { FileProvider = new ContentLinks.NoLinkFileProvider(themeDir), RequestPath = "/theme" });
+        app.UseStaticFiles(new StaticFileOptions { FileProvider = new ContentLinks.NoLinkFileProvider(themeDir), RequestPath = "/theme", OnPrepareResponse = SandboxSvg });
 
     // content/assets/ at /assets/, restricted to a media allowlist so scripts, html and archives 404.
     var assetsDir = Path.Combine(Path.GetFullPath(docsOptions.RootPath), "assets");
@@ -232,9 +243,7 @@ try
                         ? "public,max-age=31536000,immutable"
                         : "no-cache";
 
-                // An .svg navigated to directly runs its own inline script in this origin; the page nonce never reaches static responses.
-                if (ctx.File.Name.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
-                    ctx.Context.Response.Headers.ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+                SandboxSvg(ctx);
             }
         });
     }
@@ -307,6 +316,13 @@ static HashSet<string> ScanIconSlugs(string dir, string format)
     foreach (var file in Directory.EnumerateFiles(dir, $"*.{format}"))
         slugs.Add(Path.GetFileNameWithoutExtension(file));
     return slugs;
+}
+
+// An .svg navigated to directly runs its own inline script in this origin; the page nonce never reaches static responses.
+static void SandboxSvg(Microsoft.AspNetCore.StaticFiles.StaticFileResponseContext ctx)
+{
+    if (ctx.File.Name.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+        ctx.Context.Response.Headers.ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 }
 
 static string NormalizeBasePath(string? raw)

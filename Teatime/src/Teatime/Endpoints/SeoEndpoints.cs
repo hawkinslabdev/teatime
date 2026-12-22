@@ -5,12 +5,20 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Teatime.Configuration;
 using Teatime.Models;
 using Teatime.Services;
+using Teatime.Services.Layout;
 using Teatime.Services.Rendering;
 
 namespace Teatime.Endpoints;
 
 internal static class SeoEndpoints
 {
+    // These bodies embed an origin taken from the Host header, so a shared cache must not mix hosts.
+    private static void VaryOnHost(HttpContext context, PageRequestSettings settings)
+    {
+        if (settings.PublicBaseUrl is null)
+            context.Response.Headers.Vary = "Host";
+    }
+
     public static IEndpointRouteBuilder MapSeoEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapMethods("/robots.txt", HttpVerbs.GetAndHead, GetRobots);
@@ -22,6 +30,7 @@ internal static class SeoEndpoints
 
     internal static ContentHttpResult GetRobots(HttpContext context, PageRequestSettings settings)
     {
+        VaryOnHost(context, settings);
         var baseUrl = settings.Origin(context);
         var body = $"User-agent: *\nAllow: /\nSitemap: {baseUrl}{settings.BasePath}/sitemap.xml\n";
         return TypedResults.Text(body, "text/plain", Encoding.UTF8);
@@ -29,6 +38,7 @@ internal static class SeoEndpoints
 
     internal static async Task<ContentHttpResult> GetLlms(PostService posts, ContentService content, PageRequestSettings settings, HttpContext context)
     {
+        VaryOnHost(context, settings);
         var basePath = settings.BasePath;
         var baseUrl = settings.Origin(context);
         var config = content.SiteConfig;
@@ -50,7 +60,9 @@ internal static class SeoEndpoints
 
     internal static async Task<ContentHttpResult> GetSitemap(PostService posts, ContentService content, AuthorService authorService, PageRequestSettings settings, HttpContext context)
     {
+        VaryOnHost(context, settings);
         var basePath = settings.BasePath;
+        var origin = LayoutProvider.HtmlEncode(settings.Origin(context));
         var config = content.SiteConfig;
         var view = await posts.GetViewAsync(context.RequestAborted);
         var pages = await content.GetAllPagesAsync(context.RequestAborted);
@@ -58,13 +70,13 @@ internal static class SeoEndpoints
         var sb = new StringBuilder();
         sb.AppendLine("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
         sb.AppendLine("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">");
-        sb.AppendLine($"  <url><loc>{UrlPaths.Href(basePath, "")}</loc><priority>1.0</priority></url>");
+        sb.AppendLine($"  <url><loc>{origin}{UrlPaths.Href(basePath, "")}</loc><priority>1.0</priority></url>");
 
         var noIndex = config?.NoIndex;
         foreach (var post in view.Posts.Where(p => p.InSitemap && !p.NoIndex && !(noIndex?.Posts ?? false)))
         {
             var lastMod = (post.Updated ?? post.Date).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            sb.AppendLine($"  <url><loc>{UrlPaths.Href(basePath, post.Url)}</loc><lastmod>{lastMod}</lastmod><priority>0.8</priority></url>");
+            sb.AppendLine($"  <url><loc>{origin}{UrlPaths.Href(basePath, post.Url)}</loc><lastmod>{lastMod}</lastmod><priority>0.8</priority></url>");
         }
 
         foreach (var page in pages.Where(p => p.InSitemap && !p.NoIndex && !(noIndex?.Pages ?? false) && p.Path.StartsWith("pages/", StringComparison.Ordinal)))
@@ -72,27 +84,28 @@ internal static class SeoEndpoints
             var slug = page.Path["pages/".Length..];
             if (slug.Length == 0) continue;
             var lastMod = (page.LastModified ?? DateTime.UtcNow).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            sb.AppendLine($"  <url><loc>{UrlPaths.Href(basePath, slug)}</loc><lastmod>{lastMod}</lastmod><priority>0.5</priority></url>");
+            sb.AppendLine($"  <url><loc>{origin}{UrlPaths.Href(basePath, slug)}</loc><lastmod>{lastMod}</lastmod><priority>0.5</priority></url>");
         }
 
         var authors = (noIndex?.Authors ?? false) ? [] : authorService.GetListed();
         if (authors.Count > 0)
         {
-            sb.AppendLine($"  <url><loc>{UrlPaths.Href(basePath, ReservedRoutes.Authors.Slug)}</loc><priority>0.3</priority></url>");
+            sb.AppendLine($"  <url><loc>{origin}{UrlPaths.Href(basePath, ReservedRoutes.Authors.Slug)}</loc><priority>0.3</priority></url>");
             foreach (var author in authors)
-                sb.AppendLine($"  <url><loc>{UrlPaths.Href(basePath, author.Url)}</loc><priority>0.3</priority></url>");
+                sb.AppendLine($"  <url><loc>{origin}{UrlPaths.Href(basePath, author.Url)}</loc><priority>0.3</priority></url>");
         }
 
         if (ReservedRoutes.Tags.IsEnabled(config) && !(noIndex?.Tags ?? false))
-            sb.AppendLine($"  <url><loc>{UrlPaths.Href(basePath, ReservedRoutes.Tags.Slug)}</loc><priority>0.3</priority></url>");
+            sb.AppendLine($"  <url><loc>{origin}{UrlPaths.Href(basePath, ReservedRoutes.Tags.Slug)}</loc><priority>0.3</priority></url>");
         if (ReservedRoutes.Archive.IsEnabled(config) && !(noIndex?.Archive ?? false))
-            sb.AppendLine($"  <url><loc>{UrlPaths.Href(basePath, ReservedRoutes.Archive.Slug)}</loc><priority>0.3</priority></url>");
+            sb.AppendLine($"  <url><loc>{origin}{UrlPaths.Href(basePath, ReservedRoutes.Archive.Slug)}</loc><priority>0.3</priority></url>");
         sb.AppendLine("</urlset>");
         return TypedResults.Text(sb.ToString(), "application/xml", Encoding.UTF8);
     }
 
     internal static async Task<ContentHttpResult> GetFeed(PostService posts, ContentService content, PageRequestSettings settings, HttpContext context)
     {
+        VaryOnHost(context, settings);
         var basePath = settings.BasePath;
         var baseUrl = settings.Origin(context);
         var config = content.SiteConfig;

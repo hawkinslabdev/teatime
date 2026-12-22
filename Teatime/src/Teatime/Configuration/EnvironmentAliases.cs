@@ -30,6 +30,7 @@ public static class EnvironmentAliases
         ("PROXY_TRUST_ANY", "Proxy:TrustAny"),
         ("ALTCHA_ENABLED", "Altcha:Enabled"),
         ("ALTCHA_SESSION_HOURS", "Altcha:SessionHours"),
+        ("ALTCHA_KEYS_PATH", "Altcha:KeysPath"),
         ("ALLOWED_HOSTS", "AllowedHosts"),
     ];
 

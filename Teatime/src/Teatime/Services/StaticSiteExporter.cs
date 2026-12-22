@@ -139,7 +139,7 @@ public static class StaticSiteExporter
             "Static search index written: {Docs} docs, {Bytes:N0} bytes",
             searchIndex.Docs.Count, System.Text.Encoding.UTF8.GetByteCount(searchJson));
 
-        CopyStaticAssets(app.Environment.WebRootPath, outputDir);
+        CopyStaticAssets(app.Environment.WebRootPath, outputDir, file => !Path.GetFileName(file).StartsWith('.'));
 
         var assetsSrc = Path.Combine(Path.GetFullPath(options.RootPath), "assets");
         if (Directory.Exists(assetsSrc))

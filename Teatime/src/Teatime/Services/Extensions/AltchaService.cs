@@ -19,6 +19,8 @@ public sealed class AltchaService
     private readonly byte[] _key = RandomNumberGenerator.GetBytes(32);
     private readonly ConcurrentDictionary<string, DateTimeOffset> _spent = new(StringComparer.Ordinal);
 
+    private long _nextSweepTicks;
+
     public AltchaChallenge Create()
     {
         var expires = DateTimeOffset.UtcNow.Add(Lifetime).ToUnixTimeSeconds();
@@ -85,6 +87,12 @@ public sealed class AltchaService
     private void Sweep()
     {
         var now = DateTimeOffset.UtcNow;
+        // At most one full pass a minute; a late sweep only costs memory, since expired solutions are refused anyway.
+        var due = Interlocked.Read(ref _nextSweepTicks);
+        if (now.UtcTicks < due
+            || Interlocked.CompareExchange(ref _nextSweepTicks, now.AddMinutes(1).UtcTicks, due) != due)
+            return;
+
         foreach (var (challenge, expires) in _spent)
             if (expires < now)
                 _spent.TryRemove(challenge, out _);

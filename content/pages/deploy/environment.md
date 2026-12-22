@@ -20,12 +20,21 @@ Environment variables win over `appsettings.json`. Each setting has a plain name
 | `PROXY_TRUST_ANY` | `false` | Honours the forwarded header from any caller. |
 | `ALTCHA_ENABLED` | `false` | Turns on the ALTCHA proof-of-work gate. |
 | `ALTCHA_SESSION_HOURS` | `24` | Hours a solved gate stays valid. |
+| `ALTCHA_KEYS_PATH` | none | Folder for the session keys. The Docker image sets `/app/data/keys`. |
 
-Worth double checking on a live server: drafts are visible in `Development` and hidden everywhere else.
+Worth double checking on a live server: drafts are visible in `Development` and hidden everywhere else, including `/raw`, the API and search.
+
+### The ALTCHA gate
+
+The gate covers pages, not files. Everything under `/assets`, `/bookmarks`, `/icons` and `/theme` (including `theme.json`) stays readable without solving it, so keep anything private out of those folders.
+
+Until a visitor solves it, every page answers `503` with a `Retry-After` header. Search engines cannot solve it either, so a gated blog drops out of their results.
+
+Mount `/app/data` to keep solved sessions when the container is recreated. The folder must be writable by user `1654`.
 
 ### Behind a reverse proxy
 
-Rate limits are counted per reader IP, and behind nginx, Caddy, or a container ingress every request arrives from the proxy instead. Left unconfigured, the sign-up budget of five per ten minutes ends up shared by everyone, and a single bot can close the form for the whole site.
+Rate limits are counted per reader IP, and behind nginx, Caddy, or a container ingress every request arrives from the proxy instead. Left unconfigured, the sign-up budget of five per ten minutes ends up shared by everyone, and a single bot can close the form for the whole site. The ALTCHA gate has a budget too, of 60 requests a minute. Teatime also cannot tell that the reader used https, so the gate cookie goes out without its `Secure` flag.
 
 Listing your proxy fixes it. Loopback is trusted already, so a proxy on the same host needs nothing:
 
@@ -44,7 +53,7 @@ PROXY_TRUSTED=10.0.0.0/8,172.18.0.5
 | `DOCS_ENABLE_HOT_RELOAD` | `true` | Rebuilds when a file changes. |
 | `DOCS_DEFAULT_PAGE` | `index` | Filename used as a folder's own page. |
 | `DOCS_BASE_PATH` | none | Subdirectory prefix, such as `/blog`. |
-| `PUBLIC_BASE_URL` | none | Public origin for canonical URLs, feeds and `robots.txt`, such as `https://example.com`. |
+| `PUBLIC_BASE_URL` | none | Public origin for canonical URLs, feeds, the sitemap and `robots.txt`, such as `https://example.com`. An `https` value also turns on HSTS. Unset, the request's `Host` header is used, so set it in production. |
 | `DOCS_CONTENT_SECURITY_POLICY` | built in | Replaces the default policy. |
 | `DOCS_THEME` | none | Built-in theme name, overriding `config.json`. |
 

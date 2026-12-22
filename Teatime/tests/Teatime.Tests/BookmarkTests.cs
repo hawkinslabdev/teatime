@@ -165,6 +165,29 @@ public sealed class BookmarkServiceDisabledTests
     }
 
     [Fact]
+    public void Cache_MovesOffThePubliclyServedName()
+    {
+        var root = Directory.CreateTempSubdirectory("teatime-bookmarks-").FullName;
+        try
+        {
+            var dir = Directory.CreateDirectory(Path.Combine(root, "bookmarks")).FullName;
+            File.WriteAllText(Path.Combine(dir, "index.json"), """{"entries":[]}""");
+
+            using var service = new BookmarkService(
+                new DocsOptions { IsStaticExport = true }, new FakeEnv { WebRootPath = root }, NullLogger<BookmarkService>.Instance);
+
+            Assert.False(File.Exists(Path.Combine(dir, "index.json")));
+            Assert.True(File.Exists(Path.Combine(dir, ".index.json")));
+            using var provider = new PhysicalFileProvider(root);
+            Assert.False(provider.GetFileInfo("bookmarks/.index.json").Exists);
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
     public void Render_WhenDisabled_LeavesPlaceholderUntouched()
     {
         using var service = new BookmarkService(new DocsOptions { IsStaticExport = true }, new FakeEnv(), NullLogger<BookmarkService>.Instance);
