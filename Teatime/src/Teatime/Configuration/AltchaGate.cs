@@ -21,7 +21,19 @@ public static class AltchaGate
         services.AddSingleton(options);
         var dataProtection = services.AddDataProtection();
         if (!string.IsNullOrWhiteSpace(options.KeysPath))
-            dataProtection.PersistKeysToFileSystem(new DirectoryInfo(options.KeysPath));
+        {
+            try
+            {
+                var directory = Directory.CreateDirectory(options.KeysPath);
+                using (File.Create(Path.Combine(directory.FullName, Path.GetRandomFileName()), 1, FileOptions.DeleteOnClose)) { }
+                dataProtection.PersistKeysToFileSystem(directory);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Serilog.Log.Warning("Altcha:KeysPath {Path} is not writable ({Reason}); solved sessions are lost on restart", options.KeysPath, ex.Message);
+                dataProtection.UseEphemeralDataProtectionProvider();
+            }
+        }
         services.TryAddSingleton<AltchaService>();
         return services;
     }

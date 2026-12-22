@@ -29,6 +29,50 @@ public sealed class AltchaSessionTests
         Assert.Equal(nested.Name, IssueCookie("/docs", "http", "example.test", protection).Name);
     }
 
+    [Fact]
+    public void UnwritableKeysPathStillIssuesSessions()
+    {
+        // A file as parent makes the folder impossible to create, even for root.
+        var file = Path.GetTempFileName();
+        try
+        {
+            using var services = new ServiceCollection()
+                .AddLogging()
+                .AddAltchaGate(new AltchaOptions(KeysPath: Path.Combine(file, "keys")))
+                .BuildServiceProvider();
+
+            var cookie = IssueCookie("", "http", "example.test", services.GetRequiredService<IDataProtectionProvider>());
+
+            Assert.False(string.IsNullOrEmpty(cookie.Value.Value));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
+    public void WritableKeysPathPersistsKeys()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var keys = Path.Combine(root.FullName, "keys");
+            using var services = new ServiceCollection()
+                .AddLogging()
+                .AddAltchaGate(new AltchaOptions(KeysPath: keys))
+                .BuildServiceProvider();
+
+            IssueCookie("", "http", "example.test", services.GetRequiredService<IDataProtectionProvider>());
+
+            Assert.EndsWith(".xml", Assert.Single(Directory.GetFiles(keys)));
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
     private static SetCookieHeaderValue IssueCookie(string basePath, string scheme, string host, IDataProtectionProvider protection)
     {
         using var services = new ServiceCollection()
